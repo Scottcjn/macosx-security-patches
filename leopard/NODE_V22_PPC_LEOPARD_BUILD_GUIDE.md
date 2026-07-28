@@ -443,7 +443,7 @@ Build in progress on G5 Mac (192.168.0.179) with `-j2`. V8 Torque compiler phase
 
 ```bash
 # SSH to G5 Mac (needs old key algorithms)
-sshpass -p 'Elyanlabs12@' ssh -o StrictHostKeyChecking=no -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa selenamac@192.168.0.179
+sshpass -p '$SSH_PASS' ssh -o StrictHostKeyChecking=no -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa selenamac@192.168.0.179
 
 # Watch build log
 tail -f /tmp/node_build.log
