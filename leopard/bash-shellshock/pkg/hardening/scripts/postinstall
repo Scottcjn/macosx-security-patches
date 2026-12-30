@@ -1,0 +1,43 @@
+#!/bin/sh
+# LeopardBashFix @VERSION@ optional hardening (off by default in the installer):
+#  - /etc/sysctl.conf: ignore ICMP and ICMPv6 redirects, no echo replies to broadcast/multicast.
+#    Lines are appended only if not already present; the file is backed up first. launchctl applies
+#    /etc/sysctl.conf at every boot (10.5: one `sysctl -w` per line); this script also sets them now.
+#  - AFP file sharing: guest access off (File Sharing itself stays as it is).
+PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
+D="/Library/Application Support/LeopardBashFix"
+LOG="$D/install.log"
+say() { echo "LeopardBashFix hardening: $*"; echo "$(date '+%Y-%m-%d %H:%M:%S') hardening: $*" >> "$LOG"; logger -t LeopardBashFix "hardening: $*"; }
+fail() { say "FAILED: $*"; exit 1; }
+[ "${3:-/}" = "/" ] || fail "install onto the running system only"
+case "$(uname -r)" in 9.*) ;; *) fail "needs Mac OS X 10.5 (Darwin 9)";; esac
+mkdir -p "$D" || fail "cannot create $D"
+H="$D/hardening-backup-$(date +%Y%m%d-%H%M%S)"; [ -e "$H" ] && H="$H-$$"; [ -e "$H" ] && fail "backup $H exists"
+mkdir "$H" && chmod 700 "$H" || fail "cannot create $H"
+KEYS="net.inet.icmp.drop_redirect net.inet6.icmp6.rediraccept net.inet.icmp.bmcastecho"
+for k in $KEYS; do echo "$k=$(sysctl -n $k)"; done > "$H/sysctl-live-before.txt"
+if [ -f /etc/sysctl.conf ]; then cp -p /etc/sysctl.conf "$H/sysctl.conf" || fail "backup of /etc/sysctl.conf failed"; else touch "$H/sysctl.conf.absent"; fi
+AFP=/Library/Preferences/com.apple.AppleFileServer.plist
+if [ -f $AFP ]; then cp -p $AFP "$H/" || fail "backup of $AFP failed"; else touch "$H/AppleFileServer.plist.absent"; fi
+echo "$H" >> "$D/hardening-backups.log"
+
+[ -f /etc/sysctl.conf ] || { printf '# /etc/sysctl.conf: applied by launchctl at boot, one `sysctl -w` per line.\n' > /etc/sysctl.conf; chown root:wheel /etc/sysctl.conf; chmod 644 /etc/sysctl.conf; }
+for kv in net.inet.icmp.drop_redirect=1 net.inet6.icmp6.rediraccept=0 net.inet.icmp.bmcastecho=0; do
+  if grep -qx "$kv" /etc/sysctl.conf; then say "$kv already in /etc/sysctl.conf"
+  else printf '# added by LeopardBashFix @VERSION@ hardening\n%s\n' "$kv" >> /etc/sysctl.conf; say "appended $kv to /etc/sysctl.conf"; fi
+  sysctl -w "$kv" > /dev/null && say "set $kv now" || fail "sysctl -w $kv"
+done
+if [ -f $AFP ]; then
+  defaults write /Library/Preferences/com.apple.AppleFileServer guestAccess -bool false || fail "could not turn off AFP guest access"
+  chown root:admin $AFP; chmod 644 $AFP
+  say "AFP guest access off (guestAccess = $(defaults read /Library/Preferences/com.apple.AppleFileServer guestAccess))"
+  if [ "$(netstat -an | grep -c '\.548 .*ESTABLISHED')" = 0 ]; then
+    launchctl stop com.apple.AppleFileServer 2>/dev/null; say "AFP server restarts on its next connection with the new setting"
+  else
+    say "AFP has active sessions: the setting takes effect when the AFP server next restarts"
+  fi
+else
+  say "AFP is not configured on this Mac: nothing to change"
+fi
+say "backup in $H; undo: sudo /bin/tcsh -f \"$D/uninstall-hardening.tcsh\""
+exit 0

@@ -1,0 +1,47 @@
+#!/bin/sh
+# LeopardBashFix @VERSION@ postinstall: check the staged bash @BASH_VERSION@ binaries, swap them into
+# /bin atomically (rename), run the six harmless Shellshock checks, log, write a receipt. If the
+# installed shells fail their checks, put this run's backup back and fail.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
+D="/Library/Application Support/LeopardBashFix"
+S="$D/@BASH_VERSION@"
+BASH_SHA1=@BASH_SHA1@
+SH_SHA1=@SH_SHA1@
+LOG="$D/install.log"
+say() { echo "LeopardBashFix postinstall: $*"; echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; logger -t LeopardBashFix "postinstall: $*"; }
+fail() { say "FAILED: $*"; exit 1; }
+
+[ "$(openssl sha1 < "$S/bash")" = "$BASH_SHA1" ] || fail "staged bash checksum mismatch"
+[ "$(openssl sha1 < "$S/sh")" = "$SH_SHA1" ] || fail "staged sh checksum mismatch"
+[ "$("$S/bash" -c 'echo $BASH_VERSION')" = "@BASH_VERSION@(1)-release" ] || fail "staged bash does not run"
+[ "$("$S/sh" -c 'set -o' | grep -c 'posix.*on')" = 1 ] || fail "staged sh is not the POSIX build"
+r=$(sh "$D/shellshock-check.sh" "$S/bash" "$S/sh") || fail "staged shells fail the Shellshock checks: $r"
+
+if [ "$(openssl sha1 < /bin/bash)" != "$BASH_SHA1" ]; then
+  install -o root -g wheel -m 0755 "$S/bash" /bin/bash.lbf-new && mv -f /bin/bash.lbf-new /bin/bash || fail "could not install /bin/bash"
+fi
+if [ "$(openssl sha1 < /bin/sh)" != "$SH_SHA1" ]; then
+  install -o root -g wheel -m 0555 "$S/sh" /bin/sh.lbf-new && mv -f /bin/sh.lbf-new /bin/sh || fail "could not install /bin/sh"
+fi
+r=$(sh "$D/shellshock-check.sh" /bin/bash /bin/sh); rc=$?
+echo "$r" | while read line; do say "$line"; done
+if [ $rc != 0 ] || [ "$(openssl sha1 < /bin/bash)" != "$BASH_SHA1" ] || [ "$(openssl sha1 < /bin/sh)" != "$SH_SHA1" ]; then
+  B=$(cat "$D/.this-run-backup" 2>/dev/null)
+  if [ -n "$B" ] && [ -f "$B/bash" ] && [ -f "$B/sh" ]; then
+    cp -p "$B/bash" /bin/bash.lbf-rb && mv -f /bin/bash.lbf-rb /bin/bash
+    cp -p "$B/sh" /bin/sh.lbf-rb && mv -f /bin/sh.lbf-rb /bin/sh
+    fail "checks failed after the swap; restored $B"
+  fi
+  fail "checks failed after the swap and this run made no backup; see $D/backups.log"
+fi
+{
+  echo "LeopardBashFix @VERSION@ installed $(date '+%Y-%m-%d %H:%M:%S %Z')"
+  echo "  system: $(sw_vers -productVersion) build $(sysctl -n kern.osversion), Darwin $(uname -r), $(sysctl -n hw.model)"
+  echo "  /bin/bash $(/bin/bash -c 'echo $BASH_VERSION') sha1 $BASH_SHA1"
+  echo "  /bin/sh   $(/bin/sh -c 'echo $BASH_VERSION') (POSIX build) sha1 $SH_SHA1"
+  echo "  backup of the previous shells: $(cat "$D/.this-run-backup" 2>/dev/null || echo 'none made (already this version)')"
+  echo "  all backups: $D/backups.log; uninstall: sudo /bin/tcsh -f \"$D/uninstall.tcsh\""
+} >> "$D/RECEIPT.txt"
+rm -f "$D/.this-run-backup"
+say "installed; receipt in $D/RECEIPT.txt"
+exit 0

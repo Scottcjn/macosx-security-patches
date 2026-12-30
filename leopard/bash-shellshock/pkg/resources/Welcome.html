@@ -1,0 +1,19 @@
+<html><body style="font-family: Lucida Grande, Helvetica; font-size: 12px">
+<h3>Bash @BASH_VERSION@ (Shellshock fix) for Mac OS X 10.5 Leopard, PowerPC</h3>
+<p>Mac OS X 10.5 ships bash 3.2.17, which is vulnerable to Shellshock (CVE-2014-6271 and the related
+CVE-2014-7169, 7186, 7187, 6277, 6278). Apple did not release a fix for 10.5.</p>
+<p>This installer replaces <tt>/bin/bash</tt> and <tt>/bin/sh</tt> with GNU bash @BASH_VERSION@: GNU bash 3.2 with
+all 57 official patches, plus Apple's own changes from its 10.5.8 bash (bash-76.2), built with Apple's
+flags so both shells behave as before (<tt>/bin/sh</tt> keeps its POSIX mode).</p>
+<ul>
+<li>Your current shells are backed up first, with checksums, to
+<tt>/Library/Application Support/LeopardBashFix/backup-&lt;date&gt;/</tt>. Existing backups are never overwritten.</li>
+<li>The new shells are checked before and after they are put in place; if a check fails, the backup is put back.</li>
+<li>Uninstall: <tt>sudo /bin/tcsh -f "/Library/Application Support/LeopardBashFix/uninstall.tcsh"</tt></li>
+<li>Check any time: <tt>sh "/Library/Application Support/LeopardBashFix/shellshock-check.sh"</tt></li>
+</ul>
+<p>Tested on a Power Mac G5 (PowerMac7,2), Mac OS X 10.5.8 (9L31a). PowerPC only: the installer refuses
+Intel Macs. No restart is needed.</p>
+<p>The optional "hardening" component is off unless you select it under Customize.</p>
+<p>Source, build scripts and checksums: https://github.com/Scottcjn/macosx-security-patches (leopard/bash-shellshock).</p>
+</body></html>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-script minSpecVersion="1.000000">
+    <title>Bash @BASH_VERSION@ (Shellshock fix) for Mac OS X 10.5</title>
+    <welcome file="Welcome.html"/>
+    <license file="License.txt"/>
+    <options customize="allow" allow-external-scripts="no"/>
+    <domains enable_localSystem="true"/>
+    <installation-check script="lbf_check()"/>
+    <script>
+function lbf_check() {
+    var v = system.version.ProductVersion;
+    if (system.compareVersions(v, '10.5') &lt; 0 || system.compareVersions(v, '10.6') &gt;= 0) {
+        my.result.title = 'Mac OS X 10.5 required';
+        my.result.message = 'This package replaces /bin/bash and /bin/sh with builds for Mac OS X 10.5 (Leopard) on PowerPC only.';
+        my.result.type = 'Fatal';
+        return false;
+    }
+    return true;
+}
+    </script>
+    <choices-outline>
+        <line choice="bashfix"/>
+        <line choice="hardening"/>
+    </choices-outline>
+    <choice id="bashfix" title="Bash @BASH_VERSION@ (Shellshock fix)" start_selected="true" start_enabled="false"
+        description="Replaces /bin/bash and /bin/sh with GNU bash @BASH_VERSION@ built the way Apple built 10.5.8's bash, plus every official bash 3.2 patch (CVE-2014-6271, 7169, 7186, 7187, 6277, 6278). The current shells are backed up first; an uninstaller puts them back.">
+        <pkg-ref id="com.elyanlabs.leopard.bashfix"/>
+    </choice>
+    <choice id="hardening" title="Network and file-sharing hardening (optional)" start_selected="false"
+        description="Ignores ICMP and ICMPv6 redirects and broadcast pings (/etc/sysctl.conf, appended, backed up), and turns off guest access to AFP file sharing. Undo: uninstall-hardening.tcsh.">
+        <pkg-ref id="com.elyanlabs.leopard.hardening"/>
+    </choice>
+    <pkg-ref id="com.elyanlabs.leopard.bashfix" installKBytes="@A_KB@" version="@VERSION@" auth="Root">#bashfix.pkg</pkg-ref>
+    <pkg-ref id="com.elyanlabs.leopard.hardening" installKBytes="@B_KB@" version="@VERSION@" auth="Root">#hardening.pkg</pkg-ref>
+</installer-script>

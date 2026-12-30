@@ -1,0 +1,17 @@
+LeopardBashFix @VERSION@
+
+GNU bash is free software, licensed under the GNU General Public License, version 2 or (at your
+option) any later version (bash 3.2's COPYING file). The binaries in this package were built from:
+  - GNU bash 3.2 (ftp.gnu.org/gnu/bash/bash-3.2.tar.gz) with the official patches bash32-001 to
+    bash32-057 (ftp.gnu.org/gnu/bash/bash-3.2-patches/), signatures checked against the GNU keyring;
+  - Apple's changes from Apple's open-source bash project, tag bash-76.2 (Mac OS X 10.5.8), published by
+    Apple at github.com/apple-oss-distributions/bash. These are modifications of GNU bash and are
+    distributed under the same GPL.
+The complete corresponding source (the patched source tree as a tarball) and the scripts that fetch,
+verify, patch and build it are at:
+  https://github.com/Scottcjn/macosx-security-patches  (leopard/bash-shellshock, and the release assets)
+
+The installer scripts and checks in this package are released under the repository's license (Apache License 2.0).
+
+THIS PACKAGE IS PROVIDED WITHOUT WARRANTY OF ANY KIND. It replaces /bin/bash and /bin/sh. Make a backup
+of your Mac before installing system software.

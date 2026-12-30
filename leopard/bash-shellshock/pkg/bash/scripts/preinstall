@@ -1,0 +1,38 @@
+#!/bin/sh
+# LeopardBashFix @VERSION@ preinstall: refuse unless this is Mac OS X 10.5 on PowerPC, then back up
+# the current /bin/bash and /bin/sh. Installer passes: $1 package, $2 install location, $3 target volume.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
+D="/Library/Application Support/LeopardBashFix"
+BASH_SHA1=@BASH_SHA1@
+SH_SHA1=@SH_SHA1@
+say() { echo "LeopardBashFix preinstall: $*"; logger -t LeopardBashFix "preinstall: $*"; }
+refuse() { say "REFUSED: $*"; exit 1; }
+
+[ "${3:-/}" = "/" ] || refuse "install onto the running system only (target was $3)"
+# The kernel's Darwin version cannot be changed by editing SystemVersion.plist: Darwin 9 = 10.5.
+osrel=$(uname -r); build=$(sysctl -n kern.osversion 2>/dev/null)
+case "$osrel" in 9.*) ;; *) refuse "needs Mac OS X 10.5 (Darwin 9); this is Darwin $osrel";; esac
+case "$build" in 9*) ;; *) refuse "needs a 10.5 build (9xxx); this is $build";; esac
+[ "$(uname -p)" = "powerpc" ] || refuse "these binaries are PowerPC only; this Mac is $(uname -p)"
+[ -x /bin/bash ] && [ -x /bin/sh ] || refuse "/bin/bash or /bin/sh is missing"
+
+mkdir -p "$D" && chown root:admin "$D" && chmod 755 "$D" || refuse "cannot create $D"
+cur_bash=$(openssl sha1 < /bin/bash); cur_sh=$(openssl sha1 < /bin/sh)
+if [ "$cur_bash" = "$BASH_SHA1" ] && [ "$cur_sh" = "$SH_SHA1" ]; then
+  say "/bin/bash and /bin/sh already are bash @BASH_VERSION@ from this package: no new backup"
+  rm -f "$D/.this-run-backup"
+  exit 0
+fi
+stamp=$(date +%Y%m%d-%H%M%S)
+B="$D/backup-$stamp"
+[ -e "$B" ] && B="$B-$$"
+[ -e "$B" ] && refuse "backup folder $B already exists"
+mkdir "$B" && chmod 700 "$B" || refuse "cannot create $B"
+cp -p /bin/bash /bin/sh "$B/" || refuse "backup copy failed"
+ls -le /bin/bash /bin/sh > "$B/ls-before.txt"
+openssl sha1 /bin/bash /bin/sh > "$B/sha1-before.txt"
+[ "$(openssl sha1 < "$B/bash")" = "$cur_bash" ] && [ "$(openssl sha1 < "$B/sh")" = "$cur_sh" ] || refuse "backup does not match the originals"
+echo "$B" >> "$D/backups.log"
+echo "$B" > "$D/.this-run-backup"
+say "backed up /bin/bash ($cur_bash) and /bin/sh ($cur_sh) to $B"
+exit 0
