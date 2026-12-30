@@ -1,29 +1,29 @@
 # Tiger Kernel CVE Patches
 
-Real kernel-level security fixes for Mac OS X 10.4.11 Tiger.
-No theater. Just actual compiled patches.
+> **Corrections (2026-12-30):** see the [Corrections note in README.md](README.md#corrections-2026-12-30). In short: four of the five CVE IDs below were wrong, these are user-space libraries rather than kernel fixes, and the Tiger builds do not hook any system call yet.
 
-## CVEs Fixed
+User-space security libraries for Mac OS X 10.4.11 Tiger. They are not kernel
+patches: a library loaded through `DYLD_INSERT_LIBRARIES` cannot change kernel
+code. In this Tiger version none of the five libraries interposes a system call
+yet, so loading them does not change behaviour.
 
-1. **CVE-2008-1447** - DNS Cache Poisoning
-   - Implements source port randomization for DNS queries
-   - Prevents Kaminsky attack
+## What each library is meant to do
 
-2. **CVE-2009-2414** - TCP Sequence Number Prediction
-   - Randomizes TCP Initial Sequence Numbers (ISN)
-   - Prevents connection hijacking
+1. **CVE-2008-1447** - DNS cache poisoning (Kaminsky)
+   - Meant to pick a random source port for DNS queries
 
-3. **CVE-2010-0036** - HFS+ Integer Overflow
-   - Validates extent calculations
-   - Prevents filesystem corruption attacks
+2. **No CVE** (was mislabelled CVE-2009-2414, which is a libxml2 bug)
+   - Meant to add randomness around TCP connection setup
+   - Cannot change how the kernel picks TCP sequence numbers
 
-4. **CVE-2011-0182** - Font Parsing RCE
-   - Validates font table boundaries
-   - Prevents malicious font exploitation
+3. **No CVE** (was mislabelled CVE-2010-0036, which is a CoreAudio bug)
+   - Helper functions that check HFS+ extent and catalog values
 
-5. **CVE-2014-4377** - IOKit Privilege Escalation
-   - Adds bounds checking to IODataQueue
-   - Prevents kernel memory corruption
+4. **No CVE** (was mislabelled CVE-2011-0182, an Intel-only kernel bug that does not apply to PowerPC)
+   - Helper function that checks font table bounds
+
+5. **No CVE** (was mislabelled CVE-2014-4377, which is an iOS CoreGraphics bug)
+   - Helper functions that check IODataQueue sizes
 
 ## Installation
 

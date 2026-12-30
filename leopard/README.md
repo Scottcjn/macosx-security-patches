@@ -1,5 +1,7 @@
 # Leopard Security Patches (Mac OS X 10.5.x)
 
+> **Corrections (2026-12-30):** four CVE IDs in earlier versions of this page were wrong, and these libraries only protect processes that load them. See the [Corrections note in the main README](../README.md#corrections-2026-12-30).
+
 Security patches for Mac OS X Leopard that Apple no longer supports.
 
 ## WARNING - EXPERIMENTAL
@@ -27,10 +29,10 @@ Security patches for Mac OS X Leopard that Apple no longer supports.
 | CVE | Description | Severity | Method |
 |-----|-------------|----------|--------|
 | CVE-2008-1447 | DNS cache poisoning (Kaminsky) | High | Port randomization via DYLD interpose |
-| CVE-2009-2414 | TCP ISN hijacking | Medium | ISN entropy enhancement |
-| CVE-2010-0036 | HFS+ integer overflow | High | Userspace bounds checking |
-| CVE-2011-0182 | Font parsing RCE | Critical | Font header validation |
-| CVE-2014-4377 | IOKit privilege escalation | High | ioctl bounds checking |
+| None (was mislabelled CVE-2009-2414) | Adds 0-31 µs of random delay before TCP `connect()`; does not change the kernel's sequence numbers | — | `connect()` interpose |
+| None (was mislabelled CVE-2010-0036) | Refuses reads, writes, seeks and truncates past 2 GB on HFS+ files | — | `read`/`write`/`lseek`/`ftruncate` interpose |
+| None (was mislabelled CVE-2011-0182) | Refuses to open `.ttf`/`.otf`/`.ttc`/`.dfont` files with malformed headers | — | `open()` interpose |
+| None (was mislabelled CVE-2014-4377) | Refuses `ioctl()` calls with oversized or kernel-range arguments; IOKit user clients use Mach messages, not `ioctl()`, so it does not cover IOKit | — | `ioctl()` interpose |
 | CVE-2014-0160 | Heartbleed (OpenSSL heartbeat over-read) | Critical | Heartbeat payload bounds¹ |
 | CVE-2014-3566 | POODLE (SSL 3.0 padding oracle) | High | Disable SSLv3 + fallback SCSV |
 | CVE-2016-0777 | OpenSSH client roaming info leak | Medium | Disable roaming + resume bounds² |
@@ -59,6 +61,7 @@ This is a userspace mitigation approach that:
 
 **Limitations:**
 - Cannot fix actual kernel bugs (would require XNU rebuild)
+- Only processes that have loaded the libraries are covered. Installing the files does not load them; see [Activating and checking the interposers](../README.md#activating-and-checking-the-interposers)
 - Processes that clear DYLD_* variables bypass protection
 - Some system daemons may not load the libraries
 - Performance overhead is minimal but exists
@@ -152,10 +155,10 @@ nslookup example.com
 ```
 /Library/Security/LeopardPatches/
 ├── dns_randomizer.dylib       # CVE-2008-1447
-├── tcp_isn_randomizer.dylib   # CVE-2009-2414
-├── hfs_overflow_guard.dylib   # CVE-2010-0036
-├── font_parsing_guard.dylib   # CVE-2011-0182
-└── iokit_bounds_guard.dylib   # CVE-2014-4377
+├── tcp_isn_randomizer.dylib   # connect() timing jitter (no CVE)
+├── hfs_overflow_guard.dylib   # HFS+ 2 GB size checks (no CVE)
+├── font_parsing_guard.dylib   # font header checks (no CVE)
+└── iokit_bounds_guard.dylib   # ioctl() argument checks (no CVE)
 
 /etc/profile.d/
 └── leopard_security.sh        # Shell environment loader

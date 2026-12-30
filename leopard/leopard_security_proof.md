@@ -1,5 +1,7 @@
 # Leopard Security Patches - Verification Report
 
+> **Corrections (2026-12-30):** four of the five CVE IDs below were wrong; see the [Corrections note in the main README](../README.md#corrections-2026-12-30). "VERIFIED" here means the file is installed, is a valid PowerPC Mach-O library and loads. It does not mean an exploit is blocked, and it does not mean any process on the system has loaded it.
+
 ## System Information
 - **Hostname**: selena-macs-power-mac-g5.local
 - **OS**: Mac OS X 10.5.8 (Leopard)
@@ -10,11 +12,11 @@
 
 | CVE | Patch File | Size | Status |
 |-----|-----------|------|--------|
-| CVE-2008-1447 | dns_randomizer.dylib | 9,404 bytes | ✅ VERIFIED |
-| CVE-2009-2414 | tcp_isn_randomizer.dylib | 9,528 bytes | ✅ VERIFIED |
-| CVE-2010-0036 | hfs_overflow_guard.dylib | 9,244 bytes | ✅ VERIFIED |
-| CVE-2011-0182 | font_parsing_guard.dylib | 9,148 bytes | ✅ VERIFIED |
-| CVE-2014-4377 | iokit_bounds_guard.dylib | 8,712 bytes | ✅ VERIFIED |
+| CVE-2008-1447 | dns_randomizer.dylib | 9,404 bytes | ✅ VERIFIED (installed, loads) |
+| None (was CVE-2009-2414) | tcp_isn_randomizer.dylib | 9,528 bytes | ✅ VERIFIED (installed, loads) |
+| None (was CVE-2010-0036) | hfs_overflow_guard.dylib | 9,244 bytes | ✅ VERIFIED (installed, loads) |
+| None (was CVE-2011-0182) | font_parsing_guard.dylib | 9,148 bytes | ✅ VERIFIED (installed, loads) |
+| None (was CVE-2014-4377) | iokit_bounds_guard.dylib | 8,712 bytes | ✅ VERIFIED (installed, loads) |
 
 ## Installation Location
 ```
@@ -71,10 +73,10 @@ Font guard loads and processes files without crash.
 ## How Patches Work
 These patches use DYLD_INSERT_LIBRARIES to inject security checks:
 1. DNS Randomizer: Hooks `bind()` to randomize UDP source ports
-2. TCP ISN: Hooks `connect()` to add entropy for ISN generation
+2. TCP jitter: Hooks `connect()` to add a small random delay (the kernel still picks the ISN)
 3. HFS Guard: Hooks `read/write/lseek/ftruncate` with bounds checking
 4. Font Guard: Hooks `open()` to validate font file headers
-5. IOKit Guard: Hooks `ioctl()` with size validation
+5. ioctl Guard: Hooks `ioctl()` with size validation (IOKit calls use Mach messages, not `ioctl()`)
 
 ## Credits
 - **Scott (Scottcjn)** - Creator, architect, hardware lab

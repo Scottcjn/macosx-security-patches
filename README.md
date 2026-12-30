@@ -3,6 +3,22 @@
 [![BCOS Certified](https://img.shields.io/badge/BCOS-Certified-brightgreen?style=flat&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAxTDMgNXY2YzAgNS41NSAzLjg0IDEwLjc0IDkgMTIgNS4xNi0xLjI2IDktNi40NSA5LTEyVjVsLTktNHptLTIgMTZsLTQtNCA1LjQxLTUuNDEgMS40MSAxLjQxTDEwIDE0bDYtNiAxLjQxIDEuNDFMMTAgMTd6Ii8+PC9zdmc+)](BCOS.md)
 Security patches for legacy Mac OS X versions that Apple no longer supports.
 
+## Corrections (2026-12-30)
+
+We audited the Leopard install on a Power Mac G5 and checked every CVE ID against NVD. Earlier versions of these docs had mistakes. What changed:
+
+- **Four CVE labels were wrong.** Only CVE-2008-1447 (Kaminsky DNS cache poisoning) matches what its patch does. The other four IDs belong to unrelated bugs:
+  - [CVE-2009-2414](https://nvd.nist.gov/vuln/detail/CVE-2009-2414) is a libxml2 stack-recursion bug, not TCP sequence numbers.
+  - [CVE-2010-0036](https://nvd.nist.gov/vuln/detail/CVE-2010-0036) is a CoreAudio MP4 buffer overflow, not HFS+.
+  - [CVE-2011-0182](https://nvd.nist.gov/vuln/detail/CVE-2011-0182) is an Intel-only kernel bug (`i386_set_ldt` call gates), not a font bug. It does not apply to PowerPC.
+  - [CVE-2014-4377](https://nvd.nist.gov/vuln/detail/CVE-2014-4377) is a CoreGraphics PDF bug in iOS and Apple TV, not IOKit.
+
+  These four patches are now described by what they do, with no CVE claimed. Directory and file names still carry the old IDs so the build scripts keep working.
+- **They are user-space interposers, not kernel fixes.** They only act inside processes that load them through `DYLD_INSERT_LIBRARIES`. On the G5 we audited they were installed but no process had loaded them. See [Activating and checking the interposers](#activating-and-checking-the-interposers).
+- **The red-team "proof" shows that the libraries load and change behaviour in a test program.** No exploit was run against them, so it does not show an attack being blocked.
+- **"Mac OS X 10.5.9" is not an Apple release.** Apple's last Leopard update is 10.5.8. "10.5.9" was a community label for 10.5.8 (build 9L31a) with these patches installed, not an OS update.
+- **The Tiger builds of these five do not hook anything yet.** The sources in `kernel_patches/` and the dylibs in `build/patches/` define helper functions but have no interpose entries, so loading them changes nothing. The working interposers are the Leopard and Snow Leopard versions.
+
 ## WARNING - EXPERIMENTAL
 
 **These patches are EXPERIMENTAL and have NOT been tested on all hardware configurations.**
@@ -27,11 +43,11 @@ Security patches for legacy Mac OS X versions that Apple no longer supports.
 
 | CVE | Description | Severity | Method |
 |-----|-------------|----------|--------|
-| CVE-2008-1447 | DNS cache poisoning (Kaminsky) | High | Port randomization |
-| CVE-2009-2414 | TCP ISN hijacking | Medium | ISN randomization |
-| CVE-2010-0036 | HFS+ integer overflow | High | Bounds checking |
-| CVE-2011-0182 | Font parsing RCE | Critical | Input validation |
-| CVE-2014-4377 | IOKit privilege escalation | High | Bounds checking |
+| CVE-2008-1447 | DNS cache poisoning (Kaminsky) | High | Port randomization (helper code only on Tiger, not hooked) |
+| None (was mislabelled CVE-2009-2414) | Extra randomness around TCP `connect()` | — | Helper code only on Tiger, not hooked |
+| None (was mislabelled CVE-2010-0036) | Size checks on HFS+ file reads and writes | — | Helper code only on Tiger, not hooked |
+| None (was mislabelled CVE-2011-0182) | Header checks on font files | — | Helper code only on Tiger, not hooked |
+| None (was mislabelled CVE-2014-4377) | Size checks on IOKit data queues | — | Helper code only on Tiger, not hooked |
 | CVE-2014-0160 | Heartbleed (OpenSSL heartbeat over-read) | Critical | Heartbeat payload bounds |
 | CVE-2014-3566 | POODLE (SSL 3.0 padding oracle) | High | Disable SSLv3 + fallback SCSV |
 | CVE-2016-0777 | OpenSSH client roaming info leak | Medium | Disable roaming + resume bounds |
@@ -42,6 +58,29 @@ Security patches for legacy Mac OS X versions that Apple no longer supports.
 ### Planned for Future Releases
 
 - Additional kernel and framework patches
+
+## Activating and checking the interposers
+
+The Leopard and Snow Leopard DNS, TCP, HFS+, font and `ioctl()` patches are `DYLD_INSERT_LIBRARIES` interposers. They run in user space, so they cannot fix kernel bugs, and they only take effect in a process that has loaded them. Installing the files is not enough.
+
+- **Programs started from a login shell:** the Leopard installer adds `/etc/profile.d/leopard_security.sh` to `/etc/profile`. Only programs started from a new shell get the libraries.
+- **Everything launchd starts (apps and daemons):** add a line to `/etc/launchd.conf` (create it if it is missing) and reboot:
+
+  ```
+  setenv DYLD_INSERT_LIBRARIES /Library/Security/LeopardPatches/dns_randomizer.dylib
+  ```
+
+  On Snow Leopard the folder is `/Library/Security/SnowLeopardPatches`. Separate several libraries with `:`. The HFS+ and `ioctl()` guards have known runtime problems (see [leopard/REDTEAM_RESULTS.md](leopard/REDTEAM_RESULTS.md)), so leave them out unless you are testing them.
+- dyld ignores `DYLD_INSERT_LIBRARIES` for setuid and setgid programs, and some apps clear it.
+
+To check whether a running process has a patch loaded:
+
+```bash
+lsof -p <PID> | grep LeopardPatches                          # an existing process
+DYLD_PRINT_LIBRARIES=1 /bin/ls 2>&1 | grep LeopardPatches    # a new process
+```
+
+If nothing is listed, the patch is not active in that process. A library that loads changes that process's behaviour; that is all the included tests show. None of them runs a real exploit.
 
 ## Installation (Tiger)
 

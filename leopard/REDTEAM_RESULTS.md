@@ -1,23 +1,25 @@
 # Leopard Security Patches Red Team Test Results
 
+> **Corrections (2026-12-30):** four of the five CVE IDs on this page were wrong and are replaced by plain descriptions; see the [Corrections note in the main README](../README.md#corrections-2026-12-30). These tests show that each library loads and changes behaviour inside a test program. No exploit was run, so they do not show an attack being blocked, and the libraries only protect processes that load them. The OS was 10.5.8, not "10.5.9".
+
 **Date**: December 27, 2025  
 **Target System**: Power Macintosh G5 (PowerPC)  
-**OS**: Mac OS X 10.5.9 (Leopard)  
+**OS**: Mac OS X 10.5.8 (Leopard, build 9L31a) with these patches installed. "10.5.9" was a community label, not an Apple release  
 **Tester**: Claude (AI-assisted security validation)
 
 ## Summary
 
 | CVE | Vulnerability | Baseline (No Patch) | With Patch | Status |
 |-----|---------------|---------------------|------------|--------|
-| CVE-2008-1447 | DNS Cache Poisoning | VULNERABLE (sequential ports) | MITIGATED (random ports) | ✅ PROVEN |
-| CVE-2011-0182 | Font Parsing RCE | VULNERABLE (all malformed fonts open) | MITIGATED (malformed fonts blocked) | ✅ PROVEN |
-| CVE-2010-0036 | HFS+ Integer Overflow | VULNERABLE (overflows allowed) | Guard loads but has runtime issue | ⚠️ NEEDS FIX |
-| CVE-2009-2414 | TCP ISN Prediction | N/A (timing-based) | Guard enhances entropy | 🔶 PARTIAL |
-| CVE-2014-4377 | IOKit Privilege Escalation | Runs without crash | Guard has runtime issue | ⚠️ NEEDS FIX |
+| CVE-2008-1447 | DNS cache poisoning (source ports) | Sequential ports | Random ports | ✅ Works in test program |
+| None (was CVE-2011-0182) | Font header guard | Malformed test fonts open | Malformed test fonts refused | ✅ Works in test program |
+| None (was CVE-2010-0036) | HFS+ 2 GB size guard | Offsets above 2 GB allowed (normal for HFS+) | Guard loads but has runtime issue | ⚠️ NEEDS FIX |
+| None (was CVE-2009-2414) | TCP `connect()` timing jitter | N/A | Guard adds a small random delay | 🔶 Not measured |
+| None (was CVE-2014-4377) | `ioctl()` argument guard | Runs without crash | Guard has runtime issue | ⚠️ NEEDS FIX |
 
 ## Detailed Test Results
 
-### CVE-2008-1447: DNS Cache Poisoning ✅ PROVEN WORKING
+### CVE-2008-1447: DNS Cache Poisoning ✅ Works in test program
 
 **Vulnerability**: DNS resolver uses sequential source ports, allowing cache poisoning attacks.
 
@@ -37,11 +39,11 @@ Sequential increment detected: NO
 Verdict: MITIGATED - ports are randomized
 ```
 
-**Conclusion**: Patch definitively works. Sequential ports become randomized, preventing Kaminsky-style attacks.
+**Conclusion**: In a process that loads the patch, UDP sockets bound to port 0 get random ports instead of sequential ones. Random source ports are the standard defence against Kaminsky-style poisoning, but no poisoning attack was run, and only processes that load the library and call `bind()` are covered.
 
 ---
 
-### CVE-2011-0182: Font Parsing RCE ✅ PROVEN WORKING
+### Font header guard (no CVE; was labelled CVE-2011-0182) ✅ Works in test program
 
 **Vulnerability**: Malformed TrueType fonts can trigger buffer overflows in font parsing code.
 
@@ -71,11 +73,11 @@ Result: All malicious fonts blocked
 
 **Note**: The guard is slightly over-aggressive (blocks valid minimal fonts). This is a minor false-positive issue, but the security function is working correctly.
 
-**Conclusion**: Patch blocks all tested malicious font attack vectors.
+**Conclusion**: In a process that loads the patch, `open()` refused the three malformed test files (and one valid minimal font). No font exploit was run.
 
 ---
 
-### CVE-2010-0036: HFS+ Integer Overflow ⚠️ NEEDS FIX
+### HFS+ 2 GB size guard (no CVE; was labelled CVE-2010-0036) ⚠️ NEEDS FIX
 
 **Vulnerability**: Integer overflow in HFS+ file size handling leads to heap corruption.
 
@@ -94,11 +96,11 @@ Test 4 (normal ops):     PASS
 - Guard exports correct symbols (guarded_read, guarded_write, guarded_lseek, guarded_ftruncate)
 - Runtime hang detected - circular dependency in is_hfs_fd() calling fstatfs()
 
-**Conclusion**: Baseline proves vulnerability exists. Guard needs refactoring to avoid calling fstatfs() inside interposed functions.
+**Conclusion**: The baseline shows HFS+ accepting offsets above 2 GB, which is normal (HFS+ supports large files), not evidence of a vulnerability. Guard needs refactoring to avoid calling fstatfs() inside interposed functions.
 
 ---
 
-### CVE-2009-2414: TCP ISN Prediction 🔶 PARTIAL
+### TCP `connect()` timing jitter (no CVE; was labelled CVE-2009-2414) 🔶 Not measured
 
 **Vulnerability**: Weak TCP Initial Sequence Number generation allows session hijacking.
 
@@ -109,11 +111,11 @@ Test 4 (normal ops):     PASS
 - Injects entropy from /dev/urandom into timing
 - Full verification requires packet capture to compare ISN distributions
 
-**Conclusion**: Guard is active and adds entropy. Full ISN randomization testing requires tcpdump analysis.
+**Conclusion**: The guard loads and adds a random delay of up to 31 µs before `connect()`. The kernel chooses the ISN, so this does not change how ISNs are generated, and no ISN measurement was made.
 
 ---
 
-### CVE-2014-4377: IOKit Privilege Escalation ⚠️ NEEDS FIX
+### `ioctl()` argument guard (no CVE; was labelled CVE-2014-4377) ⚠️ NEEDS FIX
 
 **Vulnerability**: IOKit ioctl with malformed input enables privilege escalation.
 
@@ -128,7 +130,7 @@ Test 4 (normal ops):     PASS
 - Guard exports guarded_ioctl symbol
 - Runtime issue similar to HFS guard
 
-**Conclusion**: Guard loads but has variadic function interposition issues on PPC.
+**Conclusion**: Guard loads but has variadic function interposition issues on PPC. IOKit user clients use Mach messages rather than `ioctl()`, so this guard does not sit on the IOKit path.
 
 ---
 
@@ -150,9 +152,9 @@ All binaries validated as `Mach-O dynamically linked shared library ppc`.
 
 ## Recommendations
 
-### Working Patches (Deploy Immediately)
-1. **dns_randomizer.dylib** - Proven effective against DNS cache poisoning
-2. **font_parsing_guard.dylib** - Proven effective against malformed font attacks
+### Patches That Work as Written
+1. **dns_randomizer.dylib** - Randomizes UDP source ports in processes that load it
+2. **font_parsing_guard.dylib** - Refuses malformed font files in processes that load it (it also refused one valid minimal font)
 
 ### Patches Needing Fixes
 3. **hfs_overflow_guard.dylib** - Remove fstatfs() call from hot path or cache result
@@ -160,7 +162,7 @@ All binaries validated as `Mach-O dynamically linked shared library ppc`.
 
 ### Usage
 
-Enable patches via `/etc/launchd.conf`:
+Enable patches via `/etc/launchd.conf`, then reboot:
 ```
 setenv DYLD_INSERT_LIBRARIES /Library/Security/LeopardPatches/dns_randomizer.dylib:/Library/Security/LeopardPatches/font_parsing_guard.dylib
 ```
@@ -170,7 +172,7 @@ setenv DYLD_INSERT_LIBRARIES /Library/Security/LeopardPatches/dns_randomizer.dyl
 ## Test Environment
 
 - **Hardware**: Power Macintosh G5 (PowerPC 970)
-- **OS**: Mac OS X 10.5.9 (custom security update)
+- **OS**: Mac OS X 10.5.8 (build 9L31a) with these patches; not an Apple "10.5.9" update
 - **Compiler**: GCC 10.5.0 (built from source)
 - **Build flags**: `-arch ppc -mmacosx-version-min=10.5`
 
