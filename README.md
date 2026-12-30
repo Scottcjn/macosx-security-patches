@@ -3,6 +3,10 @@
 [![BCOS Certified](https://img.shields.io/badge/BCOS-Certified-brightgreen?style=flat&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAxTDMgNXY2YzAgNS41NSAzLjg0IDEwLjc0IDkgMTIgNS4xNi0xLjI2IDktNi40NSA5LTEyVjVsLTktNHptLTIgMTZsLTQtNCA1LjQxLTUuNDEgMS40MSAxLjQxTDEwIDE0bDYtNiAxLjQxIDEuNDFMMTAgMTd6Ii8+PC9zdmc+)](BCOS.md)
 Security patches for legacy Mac OS X versions that Apple no longer supports.
 
+## New: Shellshock fix for Leopard (PowerPC)
+
+[LeopardBashFix](leopard/bash-shellshock/README.md) replaces Mac OS X 10.5's bash 3.2.17 with GNU bash 3.2.57 (all official patches, Apple's own 10.5.8 changes kept), fixing CVE-2014-6271, -7169, -7186, -7187, -6277 and -6278. Installer, uninstaller and full source; see the [release](https://github.com/Scottcjn/macosx-security-patches/releases/tag/leopard-bashfix-3.2.57-1).
+
 ## Corrections (2026-12-30)
 
 We audited the Leopard install on a Power Mac G5 and checked every CVE ID against NVD. Earlier versions of these docs had mistakes. What changed:
